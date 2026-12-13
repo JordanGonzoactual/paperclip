@@ -46,6 +46,7 @@ import {
   type RunnerToolBridge,
   type RunnerToolBridgeOptions,
 } from "../runner-tool-bridge.js";
+import { ANTIGRAVITY_SERVED_TOOL_BUDGET_BYTES } from "../served-tool-budget.js";
 import {
   acquireAcpxProviderLifetimeLease,
   readManagedCredential,
@@ -745,6 +746,8 @@ export class AcpxRuntimeHost {
               preloadClaudeTaskTools: options.agent === "claude",
               // The Antigravity CLI checks tool schemas with RE2 and refuses its whole toolbox otherwise.
               ...(options.agent === "antigravity" ? { schemaPatternDialect: "re2" as const } : {}),
+              // Antigravity 1.5.19 drops its largest tools (paperclip_finish first) past a total size.
+              ...(options.agent === "antigravity" && !swarmRoute ? { servedToolBudgetBytes: ANTIGRAVITY_SERVED_TOOL_BUDGET_BYTES } : {}),
             }),
             resource: "tool_bridge",
             releaseLate: (lateToolBridge) => lateToolBridge.close(),

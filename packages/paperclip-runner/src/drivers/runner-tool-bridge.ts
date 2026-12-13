@@ -1,5 +1,6 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { re2PortableSchema } from "./re2-schema-patterns.js";
+import { fitServedTools } from "./served-tool-budget.js";
 import { appendSemanticToolReceipt, semanticCanonicalJson as canonicalJson, semanticInputSha256, type SemanticToolReceipt } from "./semantic-tool-receipt.js";
 import {
   createServer,
@@ -71,6 +72,10 @@ export interface RunnerToolBridgeOptions {
   /** Regex dialect of the client reading tools/list. "re2" serves RE2-portable
    * patterns (Antigravity CLI); calls are still validated with the originals. */
   schemaPatternDialect?: "ecma" | "re2";
+  /** Total size of the definitions the client reading tools/list can hold
+   * (Antigravity 1.5.19 drops its largest tools beyond it). The listed catalog is
+   * compacted and trimmed to fit; calls are still admitted and validated in full. */
+  servedToolBudgetBytes?: number;
 }
 
 export interface RunnerToolBridge {
@@ -171,9 +176,12 @@ export async function startRunnerToolBridge(
     }
   }
   const admittedTools = [...visibleTools, ...privateTools];
-  const servedTools = options.schemaPatternDialect === "re2"
+  const portableTools = options.schemaPatternDialect === "re2"
     ? visibleTools.map(tool => ({ ...tool, inputSchema: re2PortableSchema(tool.inputSchema) as Record<string, unknown> }))
     : visibleTools;
+  const servedTools = options.servedToolBudgetBytes === undefined
+    ? portableTools
+    : fitServedTools(portableTools, options.servedToolBudgetBytes);
   const calls = new Map<string, AdmittedCall>();
   const controllers = new Map<string, AbortController>();
   const context = {
