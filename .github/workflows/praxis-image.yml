@@ -1,0 +1,52 @@
+name: Praxis image
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [praxis/antigravity-tool-budget]
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: praxis-image
+  cancel-in-progress: false
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      IMAGE: ghcr.io/praxisapplications/paperclip
+      VERSION: 2026.1207.0-praxis.1
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          sudo docker image prune --all --force
+          df -h /
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: production
+          platforms: linux/amd64
+          push: true
+          provenance: false
+          tags: ${{ env.IMAGE }}:${{ env.VERSION }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/PraxisApplications/paperclip
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ env.VERSION }}
+          build-args: |
+            PAPERCLIP_BUILD_VERSION=${{ env.VERSION }}
+            PAPERCLIP_BUILD_COMMIT=89c6e38ad182962d6deb99f58580b822131316f2
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
